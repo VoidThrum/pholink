@@ -269,6 +269,24 @@ type MfxLoadFn = unsafe extern "C" fn() -> *mut c_void;
 type MfxUnloadFn = unsafe extern "C" fn(*mut c_void) -> MfxStatus;
 type MfxCreateSessionFn =
     unsafe extern "C" fn(*mut c_void, u32, *mut MfxSession) -> MfxStatus;
+type MfxCreateConfigFn = unsafe extern "C" fn(*mut c_void) -> *mut c_void;
+type MfxSetConfigFilterPropertyFn =
+    unsafe extern "C" fn(*mut c_void, *const u8, MfxVariant) -> MfxStatus;
+
+/// `mfxVariant` of oneVPL (mfxdefs.h): version, type, then a union of 8 bytes.
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct MfxVariant {
+    version: u16,
+    type_: u32,
+    data: u64,
+}
+
+const MFX_VARIANT_TYPE_U32: u32 = 5;
+/// `mfxImplType`: `MFX_IMPL_TYPE_HARDWARE`.
+const MFX_IMPL_TYPE_HARDWARE: u32 = 0x0002;
+/// `mfxAccelerationMode`: `MFX_ACCEL_MODE_VIA_D3D11`.
+const MFX_ACCEL_MODE_VIA_D3D11: u32 = 0x0300;
 type MfxEnumImplementationsFn =
     unsafe extern "C" fn(*mut c_void, u32, *mut c_void, *mut *mut c_void) -> MfxStatus;
 type MfxVideoCORESetHandleFn =
@@ -338,6 +356,8 @@ struct VplFunctions {
     mfx_load: Option<MfxLoadFn>,
     mfx_unload: Option<MfxUnloadFn>,
     mfx_create_session: Option<MfxCreateSessionFn>,
+    mfx_create_config: Option<MfxCreateConfigFn>,
+    mfx_set_config_filter_property: Option<MfxSetConfigFilterPropertyFn>,
     mfx_enum_implementations: Option<MfxEnumImplementationsFn>,
 
     // Core functions (also available via session)
@@ -383,6 +403,10 @@ impl VplApi {
                 mfx_load: std::mem::transmute(resolve("MFXLoad")),
                 mfx_unload: std::mem::transmute(resolve("MFXUnload")),
                 mfx_create_session: std::mem::transmute(resolve("MFXCreateSession")),
+                mfx_create_config: std::mem::transmute(resolve("MFXCreateConfig")),
+                mfx_set_config_filter_property: std::mem::transmute(resolve(
+                    "MFXSetConfigFilterProperty",
+                )),
                 mfx_enum_implementations: std::mem::transmute(resolve("MFXEnumImplementations")),
                 mfx_init: std::mem::transmute(resolve("MFXInit")),
                 mfx_close: std::mem::transmute(resolve("MFXClose")),
@@ -433,6 +457,8 @@ struct InputSlot {
 pub struct WindowsQsvEncoder {
     api: Arc<VplApi>,
     session: MfxSession,
+    /// oneVPL loader that made `session`; unloaded after the session is closed.
+    loader: *mut c_void,
     device: Option<ID3D11Device>,
     context: Option<ID3D11DeviceContext>,
     video_device: Option<ID3D11VideoDevice>,
@@ -458,6 +484,7 @@ impl WindowsQsvEncoder {
         Ok(Self {
             api,
             session: ptr::null_mut(),
+            loader: ptr::null_mut(),
             device: None,
             context: None,
             video_device: None,
@@ -503,15 +530,21 @@ impl WindowsQsvEncoder {
                 .filter(|h| !h.is_null());
 
             if let Some(loader_handle) = loader {
-                // oneVPL 2.x path: MFXLoad + MFXCreateSession
+                // oneVPL 2.x path: MFXLoad, filters, MFXCreateSession. Without
+                // the filters the loader may hand back an implementation that
+                // does not work through D3D11, and SetHandle(D3D11) then fails
+                // with -6.
+                self.filter_loader(loader_handle);
                 if let Some(create_session) = self.api.functions.mfx_create_session {
                     let mut session: MfxSession = ptr::null_mut();
                     let status = create_session(loader_handle, 0, &mut session);
                     if status == MFX_ERR_NONE && !session.is_null() {
                         self.session = session;
+                        self.loader = loader_handle;
                         log::info!("oneVPL 2.x session created via MFXLoad");
                         return self.bind_d3d11_device(device_ptr);
                     }
+                    log::warn!("MFXCreateSession failed: {}", status);
                 }
                 // Unload if session creation failed
                 if let Some(unload) = self.api.functions.mfx_unload {
@@ -548,6 +581,45 @@ impl WindowsQsvEncoder {
                 version.minor
             );
             self.bind_d3d11_device(device_ptr)
+        }
+    }
+
+    /// Ask the loader for a hardware implementation that works through D3D11.
+    /// A filter that cannot be set is logged and skipped: an old libvpl.dll
+    /// then behaves as before.
+    unsafe fn filter_loader(&self, loader: *mut c_void) {
+        let (Some(create_config), Some(set_filter)) = (
+            self.api.functions.mfx_create_config,
+            self.api.functions.mfx_set_config_filter_property,
+        ) else {
+            log::warn!("libvpl.dll has no MFXSetConfigFilterProperty; loader left unfiltered");
+            return;
+        };
+        for (name, value) in [
+            (&b"mfxImplDescription.Impl\0"[..], MFX_IMPL_TYPE_HARDWARE),
+            (
+                &b"mfxImplDescription.AccelerationMode\0"[..],
+                MFX_ACCEL_MODE_VIA_D3D11,
+            ),
+        ] {
+            let config = create_config(loader);
+            if config.is_null() {
+                log::warn!("MFXCreateConfig returned null");
+                continue;
+            }
+            let variant = MfxVariant {
+                version: 0,
+                type_: MFX_VARIANT_TYPE_U32,
+                data: value as u64,
+            };
+            let status = set_filter(config, name.as_ptr(), variant);
+            if status != MFX_ERR_NONE {
+                log::warn!(
+                    "MFXSetConfigFilterProperty({}) failed: {}",
+                    String::from_utf8_lossy(&name[..name.len() - 1]),
+                    status
+                );
+            }
         }
     }
 
@@ -1072,6 +1144,14 @@ impl VideoEncoder for WindowsQsvEncoder {
             }
         }
         self.session = ptr::null_mut();
+        if !self.loader.is_null() {
+            if let Some(unload) = self.api.functions.mfx_unload {
+                unsafe {
+                    unload(self.loader);
+                }
+            }
+            self.loader = ptr::null_mut();
+        }
         self.device = None;
         self.context = None;
         self.video_device = None;

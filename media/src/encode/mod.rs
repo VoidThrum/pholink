@@ -148,12 +148,56 @@ enum WindowsEncoderBackend {
 #[cfg(target_os = "windows")]
 struct WindowsAutoEncoder {
     backend: Option<WindowsEncoderBackend>,
+    /// The configuration the backend was opened with, for the software
+    /// fallback when a hardware encoder fails while streaming.
+    config: Option<EncoderConfig>,
+    /// Encode errors in a row from a hardware backend.
+    hardware_errors: u32,
 }
+
+/// Encode errors in a row after which a hardware encoder is given up for the
+/// software one.
+#[cfg(target_os = "windows")]
+const HARDWARE_ERRORS_BEFORE_SOFTWARE: u32 = 3;
 
 #[cfg(target_os = "windows")]
 impl WindowsAutoEncoder {
     fn new() -> Self {
-        Self { backend: None }
+        Self { backend: None, config: None, hardware_errors: 0 }
+    }
+
+    /// Opens FFmpeg's software encoder; it reads the D3D11 texture back to the CPU.
+    fn open_software(config: &EncoderConfig) -> Result<ffmpeg::FfmpegEncoder, MediaError> {
+        let software_config = EncoderConfig {
+            preferred_hw: Some(HwAccelType::Software),
+            ..config.clone()
+        };
+        let mut encoder = ffmpeg::FfmpegEncoder::new()?;
+        encoder.initialize(&software_config)?;
+        Ok(encoder)
+    }
+
+    fn backend_is_software(&self) -> bool {
+        match self.backend.as_ref() {
+            Some(WindowsEncoderBackend::Ffmpeg(encoder)) => {
+                encoder.encoder_info().hw_type == HwAccelType::Software
+            }
+            _ => false,
+        }
+    }
+
+    fn encode_with_backend(
+        &mut self,
+        buffer: &GpuBuffer,
+        pts_us: u64,
+    ) -> Result<Vec<EncodedVideoFrame>, MediaError> {
+        match self.backend.as_mut() {
+            Some(WindowsEncoderBackend::NativeNvenc(encoder)) => encoder.encode(buffer, pts_us),
+            Some(WindowsEncoderBackend::NativeAmf(encoder)) => encoder.encode(buffer, pts_us),
+            Some(WindowsEncoderBackend::NativeQsv(encoder)) => encoder.encode(buffer, pts_us),
+            Some(WindowsEncoderBackend::Ffmpeg(encoder)) => encoder.encode(buffer, pts_us),
+            None => Err(MediaError::EncoderNotInitialized),
+        }
     }
 
     fn detected_d3d11_hw(config: &EncoderConfig) -> Option<HwAccelType> {
@@ -216,22 +260,23 @@ impl WindowsAutoEncoder {
         }
     }
 
+    /// Only when asked for. The hand-written oneVPL structs and constants of
+    /// `windows_qsv.rs` do not match Intel's headers (mfxVideoParam fields,
+    /// FourCC codec ids, frame type flags), so it is not tried by itself: an
+    /// Intel adapter goes to the software encoder until that file is redone.
     fn should_try_native_qsv(config: &EncoderConfig) -> bool {
         if config.force_ffmpeg || !Self::supports_native_d3d11_qsv(config) {
             return false;
         }
-
-        match config.preferred_hw {
-            Some(HwAccelType::Qsv) => true,
-            Some(_) => false,
-            None => Self::detected_d3d11_hw(config).map_or(false, |hw| hw == HwAccelType::Qsv),
-        }
+        config.preferred_hw == Some(HwAccelType::Qsv)
     }
 }
 
 #[cfg(target_os = "windows")]
 impl VideoEncoder for WindowsAutoEncoder {
     fn initialize(&mut self, config: &EncoderConfig) -> Result<(), MediaError> {
+        self.config = Some(config.clone());
+        self.hardware_errors = 0;
         if config.force_ffmpeg {
             log::info!(
                 "FFmpeg encoder backend explicitly requested; skipping native Windows encoders"
@@ -318,6 +363,25 @@ impl VideoEncoder for WindowsAutoEncoder {
             }
         }
 
+        // No usable hardware encoder (no GPU, a virtual adapter, or a driver
+        // that refuses): FFmpeg's software encoder reads the D3D11 texture back
+        // to the CPU. Probes with `hardware_only` never get here.
+        if !config.hardware_only {
+            match Self::open_software(config) {
+                Ok(encoder) => {
+                    log::info!(
+                        "No hardware encoder opened; using FFmpeg software encoder ({})",
+                        encoder.encoder_info().name
+                    );
+                    self.backend = Some(WindowsEncoderBackend::Ffmpeg(encoder));
+                    return Ok(());
+                }
+                Err(err) => {
+                    log::warn!("FFmpeg software encoder initialization failed: {}", err);
+                }
+            }
+        }
+
         let adapter = Self::detected_d3d11_hw(config);
         let reason = match (config.preferred_hw, adapter) {
             (Some(HwAccelType::Qsv), _) | (_, Some(HwAccelType::Qsv)) => {
@@ -342,12 +406,44 @@ impl VideoEncoder for WindowsAutoEncoder {
         buffer: &GpuBuffer,
         pts_us: u64,
     ) -> Result<Vec<EncodedVideoFrame>, MediaError> {
-        match self.backend.as_mut() {
-            Some(WindowsEncoderBackend::NativeNvenc(encoder)) => encoder.encode(buffer, pts_us),
-            Some(WindowsEncoderBackend::NativeAmf(encoder)) => encoder.encode(buffer, pts_us),
-            Some(WindowsEncoderBackend::NativeQsv(encoder)) => encoder.encode(buffer, pts_us),
-            Some(WindowsEncoderBackend::Ffmpeg(encoder)) => encoder.encode(buffer, pts_us),
-            None => Err(MediaError::EncoderNotInitialized),
+        match self.encode_with_backend(buffer, pts_us) {
+            Ok(frames) => {
+                self.hardware_errors = 0;
+                Ok(frames)
+            }
+            Err(err) => {
+                let can_fall_back = self.config.as_ref().is_some_and(|c| !c.hardware_only)
+                    && self.backend.is_some()
+                    && !self.backend_is_software();
+                if !can_fall_back {
+                    return Err(err);
+                }
+                self.hardware_errors += 1;
+                if self.hardware_errors < HARDWARE_ERRORS_BEFORE_SOFTWARE {
+                    return Err(err);
+                }
+                // The hardware encoder keeps failing mid-stream: the stream
+                // goes on with the software one, from a key frame.
+                log::warn!(
+                    "Hardware encoder failed {} times in a row ({}); switching to the software encoder",
+                    self.hardware_errors,
+                    err
+                );
+                let config = self.config.clone().expect("checked above");
+                match Self::open_software(&config) {
+                    Ok(mut software) => {
+                        self.shutdown();
+                        software.request_keyframe();
+                        self.backend = Some(WindowsEncoderBackend::Ffmpeg(software));
+                        self.hardware_errors = 0;
+                        self.encode_with_backend(buffer, pts_us)
+                    }
+                    Err(open_err) => {
+                        log::warn!("Software encoder could not be opened either: {}", open_err);
+                        Err(err)
+                    }
+                }
+            }
         }
     }
 

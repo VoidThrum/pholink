@@ -239,6 +239,30 @@ impl MediaPipeline {
         )
         .await?;
 
+        // A software encoder cannot keep 60 fps at 1080p on a few cores: the
+        // stream would stutter at any bitrate. Start at 30; a viewer that asks
+        // for another rate (SetFps) still gets it.
+        let software = encoder.encoder_info().hw_type == HwAccelType::Software;
+        let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
+        if software
+            && self.config.fps > 30
+            && (self.config.width as u64 * self.config.height as u64) > 1280 * 720
+            && cores < 6
+        {
+            log::info!(
+                "Software encoder on {} cores: starting at 30 fps instead of {}",
+                cores,
+                self.config.fps
+            );
+            self.config.fps = 30;
+            if let Err(e) = encoder.set_fps(30) {
+                log::warn!("Failed to update encoder FPS: {}", e);
+            }
+            if let Err(e) = capture.set_fps(30).await {
+                log::warn!("Failed to update capture FPS: {}", e);
+            }
+        }
+
         // 4. Start audio on a separate blocking task (cpal is !Send for Stream)
         let mut audio_config = AudioCaptureConfig::default();
         audio_config.frame_size_ms = 10;
