@@ -66,7 +66,7 @@ class Gate(unittest.TestCase):
         self.assertEqual(self.edit("README.md"), 0)
 
     def test_another_skill_does_not(self):
-        self.run_hook("post", "Skill", skill="lunaris-build-test")
+        self.run_hook("post", "Skill", skill="pholink-build-test")
         self.assertEqual(self.edit("README.md"), 2)
 
     def test_shell_writes(self):

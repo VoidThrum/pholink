@@ -77,3 +77,6 @@ build-dir/
 agent.log*
 *.log.*
 __pycache__/
+
+# graphify graph, built per machine
+graphify-out/

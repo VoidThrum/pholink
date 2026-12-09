@@ -1,0 +1,8 @@
+# Not this project's own code, or copies: they drown the graph.
+vendor/
+.agents/
+.codegraph/
+graphify-out/
+docs/images/
+assets/
+agent/src/web/page/xterm*

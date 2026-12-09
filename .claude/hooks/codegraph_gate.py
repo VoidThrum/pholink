@@ -78,7 +78,7 @@ def refuse(problems):
     print("Blocked - ask CodeGraph about this code before changing it. Run:", file=sys.stderr)
     for p in sorted(set(problems)):
         print("  " + p, file=sys.stderr)
-    print("Read callers and blast radius, then retry. Skill: lunaris-change-workflow.", file=sys.stderr)
+    print("Read callers and blast radius, then retry. Skill: pholink-change-workflow.", file=sys.stderr)
     sys.exit(2)
 
 

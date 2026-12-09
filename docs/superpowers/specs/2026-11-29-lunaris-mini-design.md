@@ -100,7 +100,7 @@ Máy điều khiển đã nhiễm mã độc, hoặc người có quyền admin 
 - Đường hình và input giữ nguyên của bản gốc (pacing, GPU, kênh không đặt lại thứ tự cho chuột).
 - Tự chọn: độ phân giải theo màn hình, fps theo màn hình người xem (tối đa 60, chọn được 120), H.265/AV1 khi **cả hai bên** có phần cứng, còn lại H.264; bitrate tự điều chỉnh.
 - Giao diện khi xem: toàn màn hình, màn hình nào, tiếng, khóa chuột, gửi Ctrl+Alt+Del, Chất lượng (Tự động / Nét / Mượt), Ngắt. Không gì khác.
-- Sửa trước vì ảnh hưởng trực tiếp: lỗi nghi ngờ 1, 3, 4, 7 trong `lunaris-known-issues`.
+- Sửa trước vì ảnh hưởng trực tiếp: lỗi nghi ngờ 1, 3, 4, 7 trong `pholink-known-issues`.
 - Đo trước và sau trên cùng máy: thời gian tới hình đầu, fps, khung bị rớt, RTT; không được tệ hơn 5%.
 
 ## Xóa

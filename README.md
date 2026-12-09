@@ -290,7 +290,7 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
 ## Building
 
-For Linux, run `scripts/packaging/linux/build-packages.sh <output dir>` in an `ubuntu:24.04` container. For Windows, start the Build workflow by hand. [`lunaris-build-test`](.claude/skills/lunaris-build-test/SKILL.md) has the details.
+For Linux, run `scripts/packaging/linux/build-packages.sh <output dir>` in an `ubuntu:24.04` container. For Windows, start the Build workflow by hand. [`pholink-build-test`](.claude/skills/pholink-build-test/SKILL.md) has the details.
 
 ## Origin and credits
 
