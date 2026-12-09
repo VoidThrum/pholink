@@ -26,6 +26,13 @@ ApplicationWindow {
     property var updateInfo: ({ current: appVersion, checking: false, checked: false, available: false, version: "", notes: "", url: "", error: "" })
     property string updateDismissed: ""
     property var expandedDevices: ({})
+    /// The settings take the place of the first page while they are looked at.
+    property bool settingsOpen: false
+    readonly property bool someoneAsks: !!state.pending
+    readonly property bool someoneHere: !!state.controlled_by || terminal !== null
+    // (What has to be answered, or seen, is not hidden behind them.)
+    onSomeoneAsksChanged: if (someoneAsks) settingsOpen = false
+    onSomeoneHereChanged: if (someoneHere) settingsOpen = false
     function isExpanded(id) { return !!expandedDevices[id] }
     function toggleExpanded(id) { var next = Object.assign({}, expandedDevices); next[id] = !next[id]; expandedDevices = next }
     function deviceSummary(d) {
@@ -329,7 +336,7 @@ ApplicationWindow {
         close.accepted = false;
         if (step === "invite" || step === "code" || step === "other") ask({ cmd: "close_pairing" });
         leave(); secret = ""; problem = ""; own.text = ""; raising = ""; allowingPasskey = ""; lowering = "";
-        screenView.close(); logPopup.close();
+        screenView.close(); logPopup.close(); settingsOpen = false;
         window.hide();
     }
 
@@ -424,11 +431,12 @@ ApplicationWindow {
     component Card: Rectangle {
         default property alias content: inside.data
         property color tint: Theme.surface
+        property int pad: 16
         Layout.fillWidth: true
-        implicitHeight: inside.implicitHeight + 32
+        implicitHeight: inside.implicitHeight + 2 * pad
         radius: Theme.radius
         color: tint
-        ColumnLayout { id: inside; spacing: 10; anchors { left: parent.left; right: parent.right; top: parent.top; margins: 16 } }
+        ColumnLayout { id: inside; spacing: 10; anchors { left: parent.left; right: parent.right; top: parent.top; margins: parent.pad } }
     }
     /// What simply is there, on the ground itself.
     component Plain: ColumnLayout { Layout.fillWidth: true; Layout.topMargin: 6; spacing: 8 }
@@ -495,20 +503,20 @@ ApplicationWindow {
 
     header: Rectangle {
         id: top
-        implicitHeight: said.implicitHeight + 28
+        implicitHeight: said.implicitHeight + 22
         color: Theme.glaze
         clip: true
         // The bowl, set down on its red rim.
-        Image { source: "qrc:/icons/icon.png"; width: 140; height: 140; x: parent.width - 138; y: parent.height - 126; fillMode: Image.PreserveAspectFit; smooth: true; mipmap: true }
+        Image { source: "qrc:/icons/icon.png"; width: 88; height: 88; x: parent.width - 90; y: parent.height - 80; fillMode: Image.PreserveAspectFit; smooth: true; mipmap: true }
         ColumnLayout {
             id: said
-            x: 20; y: 12
-            width: parent.width - 156
+            x: 16; y: 8
+            width: parent.width - 112
             spacing: 1
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 8
-                Text { text: "PhoLink"; color: Theme.cream; font.pixelSize: 23; font.weight: Font.Bold; font.letterSpacing: -0.5 }
+                Text { text: "PhoLink"; color: Theme.cream; font.pixelSize: 19; font.weight: Font.Bold; font.letterSpacing: -0.5 }
                 Text {
                     objectName: "versionLabel"
                     text: "v" + window.appVersion
@@ -529,6 +537,21 @@ ApplicationWindow {
                     background: Rectangle { radius: Theme.radiusSm; color: parent.hovered ? Qt.rgba(1, 1, 1, 0.18) : Qt.rgba(1, 1, 1, 0.08); border.width: parent.visualFocus ? 2 : 0; border.color: Theme.broth }
                     contentItem: Text { text: window.vi ? "EN" : "VI"; color: Theme.cream; font.pixelSize: 11; font.weight: Font.DemiBold; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
                 }
+                Button {
+                    id: gear
+                    objectName: "settingsButton"
+                    visible: !!window.state.devices
+                    implicitWidth: 32; implicitHeight: 28
+                    Layout.alignment: Qt.AlignVCenter
+                    Accessible.name: window.t("Settings", "Cài đặt")
+                    ToolTip.visible: hovered
+                    ToolTip.text: window.t("Settings", "Cài đặt")
+                    onClicked: window.settingsOpen = !window.settingsOpen
+                    background: Rectangle { radius: Theme.radiusSm; color: window.settingsOpen || gear.hovered ? Qt.rgba(1, 1, 1, 0.22) : Qt.rgba(1, 1, 1, 0.10); border.width: gear.visualFocus ? 2 : 0; border.color: Theme.broth }
+                    contentItem: Text { text: "\u2699"; color: Theme.cream; font.pixelSize: 18; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                    // A new version waits in there.
+                    Rectangle { visible: window.updateInfo.available === true; width: 8; height: 8; radius: 4; x: parent.width - 6; y: -2; color: Theme.chili }
+                }
             }
             Text {
                 objectName: "ready"
@@ -540,37 +563,39 @@ ApplicationWindow {
                     : window.t("Ready. Other devices reach this computer at", "Sẵn sàng. Máy khác kết nối tới máy này qua")
                 color: "#dcebe5"; font.pixelSize: 12
             }
-            Repeater {
-                model: window.here().slice(0, 4)
-                Rectangle {
-                    id: ipRow
-                    required property string modelData
-                    readonly property bool isCopied: window.copied === "ip:" + modelData
-                    Layout.fillWidth: true
-                    Layout.leftMargin: -6
-                    implicitHeight: 21
-                    radius: Theme.radiusSm
-                    color: ipHover.containsMouse ? Qt.rgba(1, 1, 1, 0.10) : "transparent"
-                    RowLayout {
-                        anchors { fill: parent; leftMargin: 6; rightMargin: 6 }
-                        spacing: 8
-                        Text { objectName: "ip"; text: ipRow.modelData; color: Theme.broth; font.pixelSize: 15; font.weight: Font.DemiBold; elide: Text.ElideRight }
-                        Text { text: ipRow.modelData.indexOf("100.") === 0 ? "Tailscale" : "LAN"; color: "#a8cfc1"; font.pixelSize: 11 }
-                        Item { Layout.fillWidth: true }
-                        Text {
-                            visible: ipHover.containsMouse || ipRow.isCopied
-                            text: ipRow.isCopied ? window.t("Copied", "Đã copy") : window.t("Copy", "Copy")
-                            color: ipRow.isCopied ? Theme.broth : Theme.cream
-                            font.pixelSize: 11
-                            font.weight: Font.DemiBold
+            Flow {
+                Layout.fillWidth: true
+                spacing: 4
+                Repeater {
+                    model: window.here().slice(0, 4)
+                    Rectangle {
+                        id: ipRow
+                        required property string modelData
+                        readonly property bool isCopied: window.copied === "ip:" + modelData
+                        implicitWidth: ipParts.implicitWidth + 12
+                        implicitHeight: 24
+                        radius: Theme.radiusSm
+                        color: Qt.rgba(1, 1, 1, ipHover.containsMouse ? 0.18 : 0.08)
+                        RowLayout {
+                            id: ipParts
+                            anchors.centerIn: parent
+                            spacing: 6
+                            Text { objectName: "ip"; text: ipRow.modelData; color: Theme.broth; font.pixelSize: 14; font.weight: Font.DemiBold }
+                            Text {
+                                text: ipRow.isCopied ? "\u2713" : ipRow.modelData.indexOf("100.") === 0 ? "Tailscale" : "LAN"
+                                color: ipRow.isCopied ? Theme.broth : "#a8cfc1"
+                                font.pixelSize: 11
+                            }
                         }
-                    }
-                    MouseArea {
-                        id: ipHover
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: window.copy(ipRow.modelData, "ip:" + ipRow.modelData)
+                        MouseArea {
+                            id: ipHover
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: window.copy(ipRow.modelData, "ip:" + ipRow.modelData)
+                        }
+                        ToolTip.visible: ipHover.containsMouse
+                        ToolTip.text: ipRow.isCopied ? window.t("Copied", "Đã copy") : window.t("Click to copy", "Bấm để copy")
                     }
                 }
             }
@@ -583,13 +608,14 @@ ApplicationWindow {
 
     ScrollView {
         id: page
+        visible: !window.settingsOpen
         anchors.fill: parent
-        anchors.topMargin: 16
+        anchors.topMargin: 12
         contentWidth: availableWidth
         ColumnLayout {
             x: Math.round((page.availableWidth - width) / 2)
             width: Math.min(page.availableWidth - 32, 560)
-            spacing: 12
+            spacing: 10
 
             Card {
                 objectName: "terminalStrip"
@@ -892,7 +918,8 @@ ApplicationWindow {
 
             Plain {
                 visible: !!window.state.devices
-                spacing: 10
+                Layout.bottomMargin: 12
+                spacing: 6
                 Title { text: window.t("Devices that may control it", "Thiết bị được phép điều khiển") }
                 Label { visible: (window.state.devices || []).length === 0; color: Theme.textMuted; text: window.t("None yet: nobody can connect.", "Chưa có: chưa ai kết nối được.") }
                 Repeater {
@@ -911,44 +938,43 @@ ApplicationWindow {
                             || window.lowering === device.modelData.id
                             || window.problemAt === device.modelData.id
                             || window.problemAt === "passkey " + device.modelData.id
-                        RowLayout {
+                        pad: 8
+                        onOptionsOpenChanged: if (!optionsOpen) sure = false
+                        Button {
+                            id: line
+                            objectName: "deviceMoreToggle"
                             Layout.fillWidth: true
-                            spacing: 14
-                            Glyph { phone: /Android|iOS/.test(device.modelData.name); Layout.alignment: Qt.AlignTop }
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                spacing: 2
-                                RowLayout {
+                            padding: 4
+                            Accessible.name: device.modelData.name + ", " + window.whenSeen(device.modelData)
+                            onClicked: window.toggleExpanded(device.modelData.id)
+                            background: Rectangle { radius: Theme.radiusSm; color: line.hovered ? Theme.surface3 : "transparent"; border.width: line.visualFocus ? 2 : 0; border.color: Theme.accentFg }
+                            contentItem: RowLayout {
+                                spacing: 12
+                                Glyph { phone: /Android|iOS/.test(device.modelData.name) }
+                                ColumnLayout {
                                     Layout.fillWidth: true
-                                    Label { objectName: "deviceName"; text: device.modelData.name; color: Theme.textStrong; font.pixelSize: 15; font.weight: Font.DemiBold }
-                                    Quiet {
-                                        Layout.alignment: Qt.AlignTop
-                                        Layout.topMargin: -7; Layout.bottomMargin: -7
-                                        Layout.rightMargin: sure ? 0 : -4
-                                        sure: device.sure
-                                        text: device.sure ? window.t("Really remove?", "Xóa thật?") : window.t("Remove", "Xóa")
-                                        onClicked: { if (device.sure) window.ask({ cmd: "revoke", id: device.modelData.id }); device.sure = !device.sure }
-                                    }
+                                    spacing: 0
+                                    Label { objectName: "deviceName"; text: device.modelData.name; color: Theme.textStrong; font.pixelSize: 15; font.weight: Font.DemiBold; wrapMode: Text.NoWrap; elide: Text.ElideRight }
+                                    Label { objectName: "deviceNow"; text: window.whenSeen(device.modelData); color: device.modelData.connected ? (Theme.dark ? Theme.broth : Theme.accentFg) : Theme.textMuted; font.pixelSize: 12 }
                                 }
-                                Label { objectName: "deviceNow"; text: window.whenSeen(device.modelData); color: device.modelData.connected ? (Theme.dark ? Theme.broth : Theme.accentFg) : Theme.textMuted }
-                                Label { objectName: "deviceAddress"; color: Theme.textMuted; text: "IP: " + (device.modelData.address || window.t("shown after its next connection", "hiện sau lần kết nối tới")) }
-                                Label { text: window.t("Added ", "Thêm lúc ") + window.date(device.modelData.added) + window.t(", ID ", ", mã ") + String(device.modelData.id).slice(0, 8); color: Theme.textMuted; font.pixelSize: 12 }
+                                // (The most a device may do is seen without opening it.)
+                                Text {
+                                    visible: window.terminals && !device.modelData.view && window.terminalOf(device.modelData) === "always"
+                                    text: "Terminal"
+                                    color: Theme.dark ? "#ff8a7d" : "#b5372b"
+                                    font.pixelSize: 11; font.weight: Font.DemiBold
+                                }
+                                Text { text: device.optionsOpen ? "\u25b4" : "\u25be"; color: Theme.textMuted; font.pixelSize: 14 }
                             }
                         }
-                        Rule { visible: device.hasOptions }
-                        RowLayout {
-                            visible: device.hasOptions
+                        ColumnLayout {
+                            visible: device.optionsOpen
                             Layout.fillWidth: true
-                            spacing: 8
-                            Label { color: Theme.textMuted; font.pixelSize: 12; text: window.deviceSummary(device.modelData) }
-                            Button {
-                                objectName: "deviceMoreToggle"
-                                implicitHeight: 28
-                                leftPadding: 10; rightPadding: 10
-                                onClicked: window.toggleExpanded(device.modelData.id)
-                                background: Rectangle { radius: Theme.radiusSm; color: parent.hovered ? Theme.surface3 : "transparent"; border.width: parent.visualFocus ? 2 : 1; border.color: parent.visualFocus ? Theme.accentFg : Theme.borderStrong }
-                                contentItem: Text { text: device.optionsOpen ? window.t("Hide options ▴", "Thu gọn ▴") : window.t("Permissions ▾", "Quyền & tùy chọn ▾"); color: Theme.textStrong; font.pixelSize: 12; font.weight: Font.DemiBold; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-                            }
+                            Layout.leftMargin: 4; Layout.rightMargin: 4
+                            spacing: 2
+                            Label { objectName: "deviceAddress"; color: Theme.textMuted; font.pixelSize: 12; text: "IP: " + (device.modelData.address || window.t("shown after its next connection", "hiện sau lần kết nối tới")) }
+                            Label { text: window.t("Added ", "Thêm lúc ") + window.date(device.modelData.added) + window.t(", ID ", ", mã ") + String(device.modelData.id).slice(0, 8); color: Theme.textMuted; font.pixelSize: 12 }
+                            Label { visible: device.hasOptions; color: Theme.textMuted; font.pixelSize: 12; text: window.deviceSummary(device.modelData) }
                         }
                         ColumnLayout {
                             id: devicePermissions
@@ -1057,15 +1083,42 @@ ApplicationWindow {
                             Label { objectName: "terminalProblem"; visible: window.problem !== "" && window.problemAt === device.modelData.id; color: Theme.dark ? "#ff8a7d" : "#b5372b"; text: window.problem }
                         }
                         }
+                        Quiet {
+                            objectName: "deviceRemove"
+                            visible: device.optionsOpen
+                            Layout.alignment: Qt.AlignRight
+                            sure: device.sure
+                            text: device.sure ? window.t("Really remove?", "Xóa thật?") : window.t("Remove", "Xóa")
+                            onClicked: { if (device.sure) window.ask({ cmd: "revoke", id: device.modelData.id }); device.sure = !device.sure }
+                        }
                     }
                 }
             }
+        }
+    }
 
+    ScrollView {
+        id: settingsPage
+        objectName: "settings"
+        visible: window.settingsOpen
+        anchors.fill: parent
+        anchors.topMargin: 12
+        contentWidth: availableWidth
+        ColumnLayout {
+            x: Math.round((settingsPage.availableWidth - width) / 2)
+            width: Math.min(settingsPage.availableWidth - 32, 560)
+            spacing: 10
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 12
+                Press { objectName: "settingsBack"; text: window.t("\u2190 Back", "\u2190 Quay lại"); onClicked: window.settingsOpen = false }
+                Title { Layout.topMargin: 0; text: window.t("Settings", "Cài đặt") }
+            }
+            Label { visible: window.problem !== ""; color: Theme.dark ? "#ff8a7d" : "#b5372b"; text: window.problem }
             Plain {
                 visible: !!window.state.devices
+                Layout.topMargin: 0
                 Layout.bottomMargin: 16
-                spacing: 10
-                Title { text: window.t("Settings", "Cài đặt") }
                 Card {
                     Setting {
                         Said { name: window.t("Copy and paste between the two computers", "Copy và dán giữa hai máy"); more: window.t("On: from the next connection. Off: at once.", "Bật: dùng từ lần kết nối sau. Tắt: có hiệu lực ngay.") }
@@ -1091,7 +1144,7 @@ ApplicationWindow {
                     Setting {
                         visible: !!window.state.password
                         Said { name: window.t("Change password", "Đổi mật khẩu"); more: window.t("A new one signs every device out.", "Đổi xong, mọi thiết bị phải nhập lại.") }
-                        Act { objectName: "change"; enabled: window.step === "" && !window.state.pending; text: window.t("Change", "Đổi"); Accessible.name: window.t("Change password", "Đổi mật khẩu"); onClicked: window.step = "confirm" }
+                        Act { objectName: "change"; enabled: window.step === "" && !window.state.pending; text: window.t("Change", "Đổi"); Accessible.name: window.t("Change password", "Đổi mật khẩu"); onClicked: { window.settingsOpen = false; window.step = "confirm" } }
                     }
                     Rule { visible: (window.state.devices || []).length > 0 }
                     Setting {
@@ -1138,6 +1191,7 @@ ApplicationWindow {
             }
         }
     }
+    Shortcut { sequence: "Escape"; enabled: window.settingsOpen && !logPopup.opened && !screenView.opened && !dialog.opened; onActivated: window.settingsOpen = false }
 
     // Top left, for 15 seconds, over everything, without taking the keyboard.
     // It can be closed; the tray's icon goes on blinking (qt_app.cpp).

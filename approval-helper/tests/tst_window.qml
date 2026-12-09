@@ -93,6 +93,7 @@ TestCase {
     }
 
     function test_theLinkToANewAddress() {
+        window.settingsOpen = true;
         verify(!button("address").visible);
         ready({ devices: [{ id: "1", name: "Chrome", last_used: 0 }] });
         tryVerify(() => button("address").visible);
@@ -426,6 +427,7 @@ TestCase {
         window.warning.hide();
         window.warning.counting = true;
         // Whether it wakes others: only where the agent can.
+        window.settingsOpen = true;
         for (const none of [undefined, null]) { ready({ devices: [act], wake_others: none }); verify(!button("wakeOthers").visible) }
         ready({ devices: [act], wake_others: false });
         tryVerify(() => button("wakeOthers").visible && !button("wakeOthersOn").checked);
@@ -435,6 +437,7 @@ TestCase {
         verify(!button("wakeOthersOn").checked, "what the agent says");
         bridge.answer("wake_others", { ok: true });
         // Not left behind.
+        window.settingsOpen = false;
         ready({ devices: [act], look_only: true });
         tryVerify(() => lookRow(0) && lookRow(0).visible);
         find(lookRow(0), "lookOnly").clicked();
@@ -449,7 +452,9 @@ TestCase {
         window.expandedDevices = ({ [on.id]: true, [off.id]: true, [look.id]: true });
         tryVerify(() => fileRow(2));
         for (const n of [0, 1, 2]) verify(!fileRow(n).visible, "an agent that does not know it");
+        window.settingsOpen = true;
         verify(!button("received").visible);
+        window.settingsOpen = false;
         ready({ devices: [on, off, look], files_supported: true, files_dir: "/home/a b/#1/Downloads/PhoLink" });
         tryVerify(() => fileRow(0) && fileRow(0).visible && fileRow(1).visible && !fileRow(2).visible);
         verify(find(fileRow(0), "filesOn").checked && !find(fileRow(1), "filesOn").checked);
@@ -460,6 +465,8 @@ TestCase {
         bridge.answer("files_allow", { ok: true });
         const opened = [];
         window.openFolder = url => opened.push(url);
+        window.settingsOpen = true;
+        tryVerify(() => button("received").visible);
         button("openReceived").clicked();
         compare(JSON.stringify(opened), JSON.stringify(["file:///home/a%20b/%231/Downloads/PhoLink"]));
         for (const dir of [null, undefined, "", 7, "relative"]) { ready({ devices: [on], files_supported: true, files_dir: dir }); tryVerify(() => !button("received").visible) }
@@ -471,6 +478,7 @@ TestCase {
     function test_theLog() {
         ready({ devices: [phone] });
         tryVerify(() => button("log"));
+        window.settingsOpen = true;
         verify(!button("log").visible, "an agent that keeps none");
         ready({ devices: [phone], log: true });
         tryVerify(() => button("log").visible);
@@ -496,6 +504,7 @@ TestCase {
         // What is no list.
         ready({ devices: [phone], log: true });
         tryVerify(() => !window.state.pending);
+        window.settingsOpen = true;
         button("log").clicked();
         bridge.answer("log", { log: "x" });
         tryVerify(() => window.logView.opened && window.logLines.length === 0);
@@ -819,6 +828,52 @@ TestCase {
         tryVerify(() => a.enabled, 4000);
         accept();
         compare(JSON.stringify(bridge.approved), "[[2,true],[3,true]]");
+    }
+
+    function test_theSettingsAreBehindTheirButton() {
+        ready({ devices: [phone] });
+        tryVerify(() => button("settings") !== null);
+        verify(!button("change").visible, "not on the first page");
+        find(window.header, "settingsButton").clicked();
+        tryVerify(() => button("change").visible && !button("invite").visible);
+        button("settingsBack").clicked();
+        tryVerify(() => !button("change").visible && button("invite").visible);
+        // Changing the password is done on the first page.
+        find(window.header, "settingsButton").clicked();
+        button("change").clicked();
+        compare(window.step, "confirm");
+        verify(!window.settingsOpen);
+        window.step = "";
+        // What has to be answered, or seen, is not hidden behind them.
+        for (const s of [{ pending: { name: "x", address: "y", check: "12" } }, { controlled_by: "x" }]) {
+            ready({ devices: [phone] });
+            tryVerify(() => !window.state.pending && !window.state.controlled_by);
+            window.settingsOpen = true;
+            ready(Object.assign({ devices: [phone] }, s));
+            tryVerify(() => !window.settingsOpen);
+        }
+        // Nor left open when the window is closed.
+        window.settingsOpen = true;
+        window.close();
+        verify(!window.settingsOpen);
+    }
+
+    function test_aDeviceIsOneLineUntilPressed() {
+        ready({ devices: [phone, laptop] });
+        tryVerify(() => button("deviceName") !== null);
+        verify(button("deviceNow").visible);
+        verify(!button("deviceAddress").visible && !button("deviceRemove").visible);
+        button("deviceMoreToggle").clicked();
+        tryVerify(() => button("deviceAddress").visible && button("deviceRemove").visible);
+        // Removing asks twice, and closing the row forgets the first press.
+        button("deviceRemove").clicked();
+        compare(asks("revoke").length, 0);
+        button("deviceMoreToggle").clicked();
+        button("deviceMoreToggle").clicked();
+        button("deviceRemove").clicked();
+        compare(asks("revoke").length, 0);
+        button("deviceRemove").clicked();
+        compare(JSON.stringify(last()), JSON.stringify({ cmd: "revoke", id: phone.id }));
     }
 
     function test_versionUpdateAndLanguage() {
