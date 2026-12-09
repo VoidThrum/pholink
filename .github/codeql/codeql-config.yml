@@ -1,0 +1,17 @@
+# What CodeQL looks at in PhoLink.
+# Test programs and the pages' tools use made-up passwords, keys and test
+# servers on purpose; a finding there says nothing about what runs on
+# somebody's computer. A path filter works per file: the Rust unit tests that
+# sit inside their source files (#[cfg(test)]) are not covered by it, so a
+# finding in one of those is dismissed by hand as "used in tests" after
+# checking that its line is inside the test module.
+# No query is switched off: a hard-coded key in code that ships is still found.
+name: PhoLink CodeQL
+paths-ignore:
+  - agent/tests/**
+  - docs/images/make/**
+  - media/examples/**
+  - media/tests/**
+  - vendor/**
+  # Somebody else's code, minified.
+  - agent/src/web/page/xterm*.js
