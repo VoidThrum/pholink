@@ -171,6 +171,11 @@ pub async fn local_addresses() -> Vec<String> {
     addrs
 }
 
+/// Whether one of these addresses is Tailscale's, which means it is up here.
+pub fn tailscale_among(addresses: &[String]) -> bool {
+    addresses.iter().any(|a| a.parse::<IpAddr>().is_ok_and(tailscale_range))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -183,6 +188,14 @@ mod tests {
         for no in ["8.8.8.8", "172.32.0.1", "172.15.0.1", "100.63.0.1", "100.128.0.1", "192.169.0.1", "0.0.0.0", "255.255.255.255", "2001:4860::1", "2a00::1", "::", "::ffff:8.8.8.8", "fec0::1"] {
             assert!(!peer_allowed(no.parse().unwrap()), "{no}");
         }
+    }
+
+    #[test]
+    fn tailscale_is_up_when_one_address_is_its_own() {
+        let on = |addresses: &[&str]| tailscale_among(&addresses.iter().map(|a| a.to_string()).collect::<Vec<_>>());
+        assert!(on(&["192.168.1.5", "100.96.0.5"]));
+        assert!(on(&["100.64.0.1"]) && on(&["100.127.255.254"]));
+        assert!(!on(&["192.168.1.5"]) && !on(&["100.63.255.255", "100.128.0.1"]) && !on(&[]) && !on(&["not an address"]));
     }
 
     #[test]

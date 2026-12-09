@@ -209,6 +209,28 @@ TestCase {
         verify(window.header !== null);
     }
 
+    function test_tailscaleIsAskedFor() {
+        // Only a LAN address: a computer outside that network cannot get in.
+        ready({ addresses: ["https://192.168.1.5:6868"] });
+        tryVerify(() => button("tailscaleWarning") && button("tailscaleWarning").visible);
+        verify(!window.hasTailscale());
+        // Tailscale is up when one of the addresses is its own.
+        ready({ addresses: ["https://192.168.1.5:6868", "https://100.96.0.5:6868"] });
+        tryVerify(() => window.hasTailscale());
+        tryVerify(() => !button("tailscaleWarning").visible);
+        // 100.0.0.0 to 100.63.255.255 is not Tailscale's.
+        ready({ addresses: ["https://100.10.0.5:6868"] });
+        tryVerify(() => !window.hasTailscale());
+        verify(button("tailscaleWarning").visible);
+        verify(window.isTailscale("100.127.255.1") && !window.isTailscale("100.128.0.1") && !window.isTailscale("fd00::5"));
+        // No network at all has its own line; no agent says nothing about it.
+        ready({ addresses: [] });
+        tryVerify(() => !button("tailscaleWarning").visible);
+        bridge.state = "";
+        tryVerify(() => !window.answered);
+        verify(!button("tailscaleWarning").visible);
+    }
+
     function test_theChat() {
         verify(!button("chatText") || !button("chatText").visible);
         ready({ controlled_by: "Chrome (Android)", chat: 1, chat_with: 7 });

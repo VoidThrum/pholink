@@ -272,8 +272,12 @@ pub async fn status(config_path: &str) -> Res<()> {
         }
         Seen::Stale(_) | Seen::NotRunning => println!("Running:   no"),
     }
-    for addr in crate::web::net::local_addresses().await {
+    let addresses = crate::web::net::local_addresses().await;
+    for addr in &addresses {
         println!("Page:      https://{}:{}", addr, config.port);
+    }
+    if !crate::web::net::tailscale_among(&addresses) {
+        println!("Tailscale: not on; only computers on this network can connect (install it on both computers and sign in to the same account to connect from elsewhere; ignore this with another VPN)");
     }
     println!("Clipboard: {}", if config.allow_clipboard { "on" } else { "off" });
     if let Ok(status) = ask(config_path, Request::Status) {

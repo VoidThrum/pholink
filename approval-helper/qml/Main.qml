@@ -226,6 +226,13 @@ ApplicationWindow {
         var ips = (state.addresses || []).map(a => a.replace(/^https:\/\//, "").replace(/:\d+$/, "").replace(/^\[|\]$/g, ""));
         return ips.filter(a => a.indexOf(":") < 0).concat(ips.filter(a => a.indexOf(":") >= 0));
     }
+    /// An IPv4 address of Tailscale: 100.64.0.0 to 100.127.255.255.
+    function isTailscale(ip) {
+        var m = /^100\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/.exec(ip);
+        return m !== null && Number(m[1]) >= 64 && Number(m[1]) <= 127;
+    }
+    /// Tailscale is up when this computer has an address of its own from it.
+    function hasTailscale() { return here().some(isTailscale); }
     /// Lines of the chat. (A notification says only whom they are from: some
     /// desktops take its text for markup.) New ones of the other side bring the window up, but
     /// do not take the keyboard from whoever types elsewhere.
@@ -582,7 +589,7 @@ ApplicationWindow {
                             spacing: 6
                             Text { objectName: "ip"; text: ipRow.modelData; color: Theme.broth; font.pixelSize: 14; font.weight: Font.DemiBold }
                             Text {
-                                text: ipRow.isCopied ? "\u2713" : ipRow.modelData.indexOf("100.") === 0 ? "Tailscale" : "LAN"
+                                text: ipRow.isCopied ? "\u2713" : window.isTailscale(ipRow.modelData) ? "Tailscale" : "LAN"
                                 color: ipRow.isCopied ? Theme.broth : "#a8cfc1"
                                 font.pixelSize: 11
                             }
@@ -600,6 +607,17 @@ ApplicationWindow {
                 }
             }
             Text { visible: window.here().length > 4; text: window.t("and " + (window.here().length - 4) + " more", "và " + (window.here().length - 4) + " địa chỉ nữa"); color: "#dcebe5"; font.pixelSize: 12 }
+            // Without Tailscale (or another VPN) only the computers of this network get in.
+            Text {
+                objectName: "tailscaleWarning"
+                visible: window.answered && window.here().length > 0 && !window.hasTailscale()
+                Layout.fillWidth: true
+                Layout.topMargin: 4
+                wrapMode: Text.WordWrap
+                text: window.t("Tailscale is not on, so only computers on this network can connect. To connect from elsewhere, install Tailscale on both computers and sign in to the same account. If you use another VPN, ignore this.",
+                               "Chưa thấy Tailscale đang bật, nên chỉ máy cùng mạng này kết nối được. Muốn kết nối từ nơi khác, cài Tailscale trên cả hai máy và đăng nhập cùng một tài khoản. Nếu bạn dùng VPN khác thì bỏ qua dòng này.")
+                color: Theme.broth; font.pixelSize: 12
+            }
         }
         Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 5; color: Theme.chili }
     }
@@ -861,7 +879,7 @@ ApplicationWindow {
                         id: one
                         required property var modelData
                         Layout.fillWidth: true
-                        Label { text: one.modelData.address + (one.modelData.address.indexOf("100.") === 0 ? "  (Tailscale)" : "  (LAN)"); font.pixelSize: 15 }
+                        Label { text: one.modelData.address + (window.isTailscale(one.modelData.address) ? "  (Tailscale)" : "  (LAN)"); font.pixelSize: 15 }
                         Press {
                             Layout.preferredWidth: 132
                             leftPadding: 8; rightPadding: 8
