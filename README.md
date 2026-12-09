@@ -2,38 +2,15 @@
 
 PhoLink lets you control a computer from a web browser on the same LAN or VPN. You install it on the computer you want to control. The other device needs only a browser, and there is no server or account to set up.
 
-> PhoLink is an unofficial, independent fork of [Lunaris](https://github.com/collyn/lunaris) 0.8.10 by Nguyen Tien Huy ([@collyn](https://github.com/collyn)). The original author wrote what makes it work underneath: the screen capture, encoding, streaming, input and the Windows and Linux services. The original author neither releases nor maintains PhoLink.
+> PhoLink grows out of [Lunaris](https://github.com/collyn/lunaris) 0.8.10 by Nguyen Tien Huy ([@collyn](https://github.com/collyn)) and would not exist without it. It is an independent fork: the original author neither releases nor maintains it, so report problems with PhoLink here.
 
-## Lunaris and PhoLink
+## Built on Lunaris
 
-[Lunaris](https://github.com/collyn/lunaris) is a remote desktop for many computers and users, with a server that manages them. It works over the Internet, has a native client made for games, and shows computers of other types as well (RDP, VNC, Sunshine, RustDesk). If that is what you need, use Lunaris.
+PhoLink started from Lunaris 0.8.10 and keeps what Nguyen Tien Huy built underneath: capture and encoding ([lunaris-media](https://github.com/collyn/lunaris-media)), the WebRTC streaming with its pacing and quality control, mouse and keyboard input, the Windows service, the Wayland capture service and the channel between the agent and the window. Most of that code is still his, changed where PhoLink needed it.
 
-PhoLink is for one person and their own computers on a LAN or VPN. It started from Lunaris 0.8.10 and has gone its own way since.
+On top of that PhoLink takes a simpler direction, for one person and their own computers: one package on the computer you control, a browser on the other device, a link and six digits to add a device, and a small window with its settings behind a gear. Its own code is the page in the browser, pairing and signing in, the direct connection from the page on GitHub, passkeys, the terminal, the log, devices that only look, waking other computers, receiving files, and nearly all of the window.
 
-From Lunaris it has the part that does the hard work: capture and encoding ([lunaris-media](https://github.com/collyn/lunaris-media)), the WebRTC streaming with its pacing and quality control, mouse and keyboard input, the Windows service, the Wayland capture service and the channel between the agent and the window. Most of that code is still the original author's, changed where PhoLink needed it.
-
-PhoLink's own code is the page in the browser, pairing and signing in, the direct connection from the page on GitHub, passkeys, the terminal, the log, devices that only look, waking other computers, receiving files, and nearly all of the window. Lunaris's server, web client, native client, connectors, file transfer and game controllers are not in PhoLink.
-
-| | Lunaris 0.8.12 | PhoLink |
-|---|---|---|
-| Made for | many computers and users, also games | your own computers |
-| To install | server + agent, client optional | one package on the controlled computer |
-| Viewer | web, native client | browser |
-| Reach | LAN, VPN, Internet (TURN) | LAN, VPN |
-| Getting in | account on the server (two-factor possible), direct password, invite link | a device approved at the computer **and** a password, or a passkey |
-| Several computers | yes, managed on the server | a list in the browser |
-| Users and groups | yes | no |
-| Access log | yes, on the server | yes, on the controlled computer |
-| Text chat, touch controls for phones | yes | yes |
-| Waking a black screen | by itself when a session starts (Linux) | a button |
-| Wake-on-LAN | yes | through another PhoLink computer on that network (Linux) |
-| Restarting the computer | yes | no |
-| Terminal in the browser | no | yes, on Linux, off by default |
-| File transfer | yes | small files to the controlled computer (Linux), each accepted there |
-| Game controllers | yes | no |
-| RDP, VNC, Sunshine, RustDesk | yes | no |
-| Updating the agents from the web page | yes | no |
-| License | AGPL-3.0-or-later since 0.8.11 | GPL-3.0-or-later |
+Lunaris goes on in other directions, such as managing many computers and users, and is developed by its author at [collyn/lunaris](https://github.com/collyn/lunaris).
 
 ## Usage
 
@@ -172,6 +149,8 @@ If the link does not work in your browser, click "Other ways" in the window. You
 | Firefox | does not work (tried: 158); use "Other ways" |
 | Chrome on Android | connects (tried over Tailscale); the controls were checked only on an emulated phone |
 | Edge, Safari, other browsers on phones | not tried |
+
+From outside your home, install [Tailscale](https://tailscale.com/) on both devices and sign in to the same account. Turn it on before you connect. If the computer has no Tailscale address, the window and `pholink status` say that only computers on its network can connect. If a computer has only a Tailscale address, the page tells you to turn Tailscale on here too before it connects. Another VPN works as well, but PhoLink cannot tell one from a plain network, so ignore the warning then.
 
 PhoLink uses TCP 6868 and UDP 6868-6888. If ufw is on, the window offers to open them, or run `sudo ufw allow pholink`. On Windows the installer opens them for private and domain networks only, so a Wi-Fi marked "Public" stays closed.
 
