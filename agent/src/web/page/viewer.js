@@ -79,6 +79,7 @@ export class Viewer {
     this.cursorSeq = 0;
     this.stop = new AbortController();
     this.quality = setting('quality', 'auto');
+    this.chosen = setting('encoder', 'auto');
     this.display = setting('display', '');
     this.displays = [];
     this.zoom = { scale: 1, x: 0, y: 0 };
@@ -170,6 +171,8 @@ export class Viewer {
     } else if (m.type === 'EncoderStatus') {
       this.picture = p.width && p.height ? { width: p.width, height: p.height } : null;
       this.encoder = p.encoder;
+      // (What really runs: the one chosen may not have opened.)
+      $('encoderName').textContent = p.encoder;
       this.fit();
     } else if (m.type === 'Failed') {
       this.failed = true;
@@ -208,6 +211,7 @@ export class Viewer {
     this.closePeer();
     this.early = [];
     this.status(t('Đang lấy hình…'));
+    $('encoderName').textContent = '';
     this.refresh ??= await refreshRate();
     const display = this.displays.find((d) => d.id === this.display) ?? { width: 1920, height: 1080 };
     const size = input.wanted(this.quality, display, this.refresh);
@@ -216,7 +220,7 @@ export class Viewer {
     this.failed = false;
     this.asked = false;
     this.send('RequestSession', {
-      ...size, codec: decode[0], display_id: this.display || null, decode_codecs: decode,
+      ...size, ...input.coded(this.chosen, decode), display_id: this.display || null,
     });
   }
 
@@ -597,7 +601,9 @@ export class Viewer {
     sound();
     $('quality').value = this.quality;
     on($('quality'), 'change', (e) => { this.quality = e.target.value; keep('quality', this.quality); v.focus(); this.request(); });
-    on($('display'), 'change', (e) => { this.display = e.target.value; keep('display', this.display); v.focus(); this.request(); });
+    $('encoder').value = this.chosen;
+    on($('encoder'), 'change', (e) => { this.chosen = e.target.value; keep('encoder', this.chosen); v.focus(); this.request(); });
+    on($('display'), 'change',(e) => { this.display = e.target.value; keep('display', this.display); v.focus(); this.request(); });
     on($('leave'), 'click', () => this.end(t('Đã ngắt.'), true));
   }
 

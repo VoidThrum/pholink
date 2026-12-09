@@ -116,6 +116,16 @@ for (const q of ['sharp', 'auto', 'sharp', 'auto']) {
   await sleep(50); await until(PICTURE); times.push(Date.now() - t1);
 }
 console.log('another quality after ms', times.join(' '));
+// An encoder chosen by name is the one that runs, and is named in the menu.
+const chooseEncoder = async (name) => {
+  await sleep(1500);
+  await ev(`(()=>{const e=document.getElementById('encoder');e.value='${name}';e.dispatchEvent(new Event('change'))})()`);
+  await sleep(50); await until(PICTURE);
+};
+await chooseEncoder('software');
+check('encoder: the software one, when chosen', await until(`/264/.test(document.getElementById('encoderName').textContent)&&!/nvenc|vaapi|qsv|amf/.test(document.getElementById('encoderName').textContent)`, 8), await text('encoderName'));
+await chooseEncoder('auto');
+check('encoder: and back to the computer\'s own choice', await until(`document.getElementById('encoderName').textContent!==''`, 8), await text('encoderName'));
 // The chat, both ways.
 await ev(`document.getElementById('chatButton').click()`); check('chat: opens', await until(on('chat'))); await shot('chat');
 await ev(`(()=>{const x=document.getElementById('chatText');x.value='xin chào <b>';document.getElementById('chatForm').requestSubmit()})()`);

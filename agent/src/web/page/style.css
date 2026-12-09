@@ -124,6 +124,8 @@ main button.quiet, button.quiet { background: #8883; color: inherit; }
 #menu label { grid-template-columns: 6rem 1fr; align-items: center; }
 #menu select, #menu button { background: #3a3a3a; color: #fff; border: 0; padding: .55rem .7rem; text-align: left; }
 #menu [aria-pressed="true"] { background: #0f6b57; }
+#encoderName { color: #aaa; overflow-wrap: anywhere; }
+#encoderName:empty { display: none; }
 #pointer { position: absolute; top: 0; left: 0; z-index: 2; pointer-events: none; will-change: transform; }
 #pointerImage { display: block; max-width: none; }
 #pointerArrow { display: block; width: 20px; height: 24px; fill: #fff; stroke: #000; stroke-width: 1.2; }
@@ -137,7 +139,7 @@ main button.quiet, button.quiet { background: #8883; color: inherit; }
 .looks #video { cursor: default; }
 .phone #bar { display: none; }
 .phone #hint { top: 1rem; width: max-content; }
-.phone #menu { top: auto; bottom: calc(64px + env(safe-area-inset-bottom)); z-index: 6; }
+.phone #menu { top: auto; bottom: calc(64px + env(safe-area-inset-bottom)); z-index: 6; max-height: calc(100% - 80px - env(safe-area-inset-bottom)); overflow-y: auto; }
 .phone #footer { display: flex; justify-content: space-around; padding: 6px 4px max(env(safe-area-inset-bottom), 6px); background: #0f6b57; color: #fff; touch-action: manipulation; }
 #footer button { display: grid; place-items: center; flex: 1; max-width: 56px; height: 44px; padding: 0; background: none; color: #ffffffd9; border-radius: 4px; }
 #footer button:active, #footer button.active { background: #fff3; color: #fff; }

@@ -66,6 +66,8 @@ export const ENGLISH = {
   'Tự động': 'Automatic',
   'Nét': 'Sharp',
   'Mượt': 'Smooth',
+  'Bộ mã hóa': 'Encoder',
+  'Phần mềm': 'Software',
   'Tiếng': 'Sound',
   'Bàn phím': 'Keyboard',
   'Chế độ game (khóa chuột)': 'Game mode (locks the mouse)',

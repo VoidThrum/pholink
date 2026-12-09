@@ -51,6 +51,10 @@ pub struct SessionRequest {
     /// The video codecs the browser decodes ("h264", "h265", "av1").
     #[serde(default)]
     pub decode_codecs: Option<Vec<String>>,
+    /// The encoder the person chose ("qsv", "nvenc", "amf", "software");
+    /// none: the computer picks.
+    #[serde(default)]
+    pub encoder: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
@@ -201,6 +205,14 @@ mod tests {
         let json = r#"{"type":"RequestSession","payload":{"width":1280,"height":720,"fps":60,"bitrate":8000,"codec":"h264","display_id":null,"more":1}}"#;
         let Ok(SignalingMessage::RequestSession { client_id, request }) = serde_json::from_str(json) else { panic!() };
         assert_eq!((client_id.as_str(), request.width, request.display_id), ("", Some(1280), None));
+        assert_eq!(request.encoder, None);
+    }
+
+    #[test]
+    fn the_encoder_asked_for_is_read() {
+        let json = r#"{"type":"RequestSession","payload":{"encoder":"qsv"}}"#;
+        let Ok(SignalingMessage::RequestSession { request, .. }) = serde_json::from_str(json) else { panic!() };
+        assert_eq!(request.encoder.as_deref(), Some("qsv"));
     }
 
     #[test]

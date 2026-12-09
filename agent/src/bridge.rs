@@ -565,7 +565,9 @@ pub async fn setup_bridge_session(
         };
         let screen = display_id.clone().unwrap_or_else(|| "default".to_string());
         let joined = crate::media_hub::join(&screen, wanted, |running| {
-            viewer_decodes(running, &codec_str, yuv444, decode_codecs.as_deref())
+            // (An encoder chosen by name is not had by joining another's.)
+            (encoder.is_none() || running.preferred_encoder == encoder)
+                && viewer_decodes(running, &codec_str, yuv444, decode_codecs.as_deref())
         });
         if joined.joined_running {
             resolution_width = joined.config.width;

@@ -417,7 +417,7 @@ fn weight(sig: &SignalingMessage) -> Option<usize> {
     let len = |s: &Option<String>| s.as_ref().map_or(0, |s| s.len());
     let text = match sig {
         SignalingMessage::EndSession { .. } => return None,
-        SignalingMessage::RequestSession { request, .. } => len(&request.codec) + len(&request.display_id) + request.decode_codecs.iter().flatten().map(|c| c.len() + 24).sum::<usize>(),
+        SignalingMessage::RequestSession { request, .. } => len(&request.codec) + len(&request.display_id) + len(&request.encoder) +request.decode_codecs.iter().flatten().map(|c| c.len() + 24).sum::<usize>(),
         SignalingMessage::Sdp { sdp, .. } => sdp.sdp.len(),
         SignalingMessage::IceCandidate { candidate, .. } => candidate.candidate.len() + len(&candidate.sdp_mid) + len(&candidate.username_fragment),
         _ => 0,
@@ -1067,6 +1067,7 @@ fn admitted(sig: SignalingMessage, conn: &str, peer: IpAddr) -> Option<Signaling
         RequestSession { request, .. } => {
             request.codec = named(request.codec.take(), 32);
             request.display_id = named(request.display_id.take(), 256);
+            request.encoder = named(request.encoder.take(), 32);
             // (A list of its own: one collected from what came may keep the
             // memory of that.)
             request.decode_codecs = request.decode_codecs.take().map(|all| {
@@ -2395,9 +2396,9 @@ mod tests {
     fn audit_what_a_browser_names_forges_no_line() {
         let bad = ["x\n2026-12-01 INFO revoked", "x\r", "\u{1b}[2J", "\u{2028}x", "\u{202e}x", "é"];
         for bad in bad.into_iter().chain([&*"x".repeat(5000)]) {
-            let request = common::SessionRequest { codec: Some(bad.into()), display_id: Some(bad.into()), decode_codecs: Some(vec![bad.into(), "h264".into()]), ..Default::default() };
+            let request = common::SessionRequest { codec: Some(bad.into()), display_id: Some(bad.into()), decode_codecs: Some(vec![bad.into(), "h264".into()]), encoder: Some(bad.into()), ..Default::default() };
             let Some(SignalingMessage::RequestSession { request, .. }) = admitted(SignalingMessage::RequestSession { client_id: "x".into(), request }, "web-1", "10.0.0.1".parse().unwrap()) else { panic!() };
-            assert_eq!((request.codec, request.display_id, request.decode_codecs), (None, None, Some(vec!["h264".to_string()])), "{bad:?}");
+            assert_eq!((request.codec, request.display_id, request.decode_codecs, request.encoder), (None, None, Some(vec!["h264".to_string()]), None), "{bad:?}");
             let candidate = common::RtcIceCandidate { candidate: String::new(), sdp_mid: Some(bad.into()), sdp_mline_index: None, username_fragment: Some(bad.into()) };
             let Some(SignalingMessage::IceCandidate { candidate, .. }) = admitted(SignalingMessage::IceCandidate { target_id: "x".into(), candidate }, "web-1", "10.0.0.1".parse().unwrap()) else { panic!() };
             assert_eq!((candidate.sdp_mid, candidate.username_fragment), (None, None));

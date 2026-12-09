@@ -22,6 +22,10 @@ pub mod windows_nvenc;
 #[cfg(target_os = "windows")]
 pub mod windows_qsv;
 
+// Windows, and tests anywhere: the layouts and parameters of oneVPL.
+#[cfg(any(target_os = "windows", test))]
+mod qsv_abi;
+
 use crate::capture::gpu_buffer::GpuBuffer;
 use crate::error::MediaError;
 use crate::types::*;
@@ -260,15 +264,16 @@ impl WindowsAutoEncoder {
         }
     }
 
-    /// Only when asked for. The hand-written oneVPL structs and constants of
-    /// `windows_qsv.rs` do not match Intel's headers (mfxVideoParam fields,
-    /// FourCC codec ids, frame type flags), so it is not tried by itself: an
-    /// Intel adapter goes to the software encoder until that file is redone.
     fn should_try_native_qsv(config: &EncoderConfig) -> bool {
         if config.force_ffmpeg || !Self::supports_native_d3d11_qsv(config) {
             return false;
         }
-        config.preferred_hw == Some(HwAccelType::Qsv)
+
+        match config.preferred_hw {
+            Some(HwAccelType::Qsv) => true,
+            Some(_) => false,
+            None => Self::detected_d3d11_hw(config).map_or(false, |hw| hw == HwAccelType::Qsv),
+        }
     }
 }
 

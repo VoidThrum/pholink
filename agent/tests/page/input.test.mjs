@@ -67,6 +67,15 @@ test('what is asked stays within bounds', () => {
   assert.ok(input.wanted('sharp', { width: 3840, height: 2160 }, 240).bitrate <= 150000);
 });
 
+test('an encoder of one\'s own choosing is asked for H.264, which each of them makes', () => {
+  const decodes = ['av1', 'h265', 'h264'];
+  assert.deepEqual(input.coded('auto', decodes), { codec: 'av1', decode_codecs: decodes });
+  assert.deepEqual(input.coded('software', decodes), { encoder: 'software', codec: 'h264', decode_codecs: ['h264'] });
+  assert.deepEqual(input.coded('qsv', decodes), { encoder: 'qsv', codec: 'h264', decode_codecs: ['h264'] });
+  // (What was kept by a page that knew another name.)
+  assert.deepEqual(input.coded('', decodes), { codec: 'av1', decode_codecs: decodes });
+});
+
 test('every key has one code the agent can hold', () => {
   for (const [name, vk] of Object.entries(input.KEY_TO_VK)) assert.ok(vk > 0 && vk < 256, name);
 });

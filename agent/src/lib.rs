@@ -604,11 +604,11 @@ async fn run_session_logic(
         }
         match sig {
             SignalingMessage::RequestSession { client_id, request } => {
-                let common::SessionRequest { width, height, fps, bitrate, codec, display_id, decode_codecs } = request;
+                let common::SessionRequest { width, height, fps, bitrate, codec, display_id, decode_codecs, encoder } = request;
                 let (width, height, fps, bitrate) = clamp_stream_request(width, height, fps, bitrate);
                 info!(
-                    "Session asked by {}: codec={} res={:?}x{:?} fps={:?} bitrate={:?} display={}",
-                    client_id, said(&codec), width, height, fps, bitrate, said(&display_id)
+                    "Session asked by {}: codec={} res={:?}x{:?} fps={:?} bitrate={:?} display={} encoder={}",
+                    client_id, said(&codec), width, height, fps, bitrate, said(&display_id), said(&encoder)
                 );
 
                 // This client's previous session.
@@ -643,7 +643,7 @@ async fn run_session_logic(
                     fps,
                     bitrate,
                     codec,
-                    None,
+                    encoder,
                     display_id,
                     false,
                     None,

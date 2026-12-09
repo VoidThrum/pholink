@@ -145,6 +145,12 @@ export const wanted = (quality, display, refresh) => {
   return { width, height, fps, bitrate: Math.max(3000, Math.min(150000, bitrate)) };
 };
 
+/** The encoder and codecs to ask for. One chosen by name gets H.264: each of
+ *  them makes it, and so does what takes over when it does not open. */
+export const coded = (encoder, decodes) => (encoder === 'auto' || !encoder
+  ? { codec: decodes[0], decode_codecs: decodes }
+  : { encoder, codec: 'h264', decode_codecs: ['h264'] });
+
 /** Text as typed on a phone's keyboard. */
 export const text = (value) => {
   const utf8 = new TextEncoder().encode(value);
