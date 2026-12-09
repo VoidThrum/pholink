@@ -7,6 +7,8 @@ export const ENGLISH = {
   'Tải PhoLink cho máy muốn điều khiển': 'Get PhoLink for the computer you want to control',
   'Đang kết nối…': 'Connecting…',
   'Đang kết nối tới {0}…': 'Connecting to {0}…',
+  'Đang kết nối tới {0}… Máy đó dùng địa chỉ Tailscale, nên Tailscale phải đang bật trên thiết bị này.': 'Connecting to {0}… It uses a Tailscale address, so Tailscale has to be on in this device.',
+  'Không tìm thấy {0}. Máy đó chỉ có địa chỉ Tailscale. Mở Tailscale trên thiết bị này và trên máy đó, đăng nhập cùng một tài khoản, rồi thử lại.': 'Cannot find {0}. It only has a Tailscale address. Open Tailscale on this device and on that computer, sign in to the same account, then try again.',
   'Trình duyệt sẽ hỏi quyền truy cập mạng nội bộ. Bấm Cho phép.': 'Your browser will ask to access devices on your local network. Click Allow.',
   'Trình duyệt đang chặn trang này truy cập mạng nội bộ. Bấm biểu tượng bên trái địa chỉ trang, bật quyền mạng nội bộ, rồi thử lại.': 'Your browser blocks this page from your local network. Click the icon left of the address, allow local network access, then try again.',
   'Không tìm thấy {0}. Kiểm tra máy đó đang bật, PhoLink đang chạy, và hai máy chung mạng Wi-Fi hoặc VPN. Nếu máy đó đã đổi địa chỉ, bấm “Copy link địa chỉ mới” ở đó.': 'Cannot find {0}. Check that it is on, that PhoLink runs there, and that both are on the same Wi-Fi or VPN. If its address has changed, click “Copy link to new address” there.',

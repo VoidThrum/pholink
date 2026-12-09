@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 globalThis.location = { origin: 'https://voidthrum.github.io' };
-const { Wire, readLink } = await import('../../src/web/page/way.js');
+const { Wire, readLink, isTailscale, tailscaleOnly } = await import('../../src/web/page/way.js');
 
 const link = { n: 'máy-tính', p: 6868, a: ['192.168.1.5', 'fd00::1'], h: ['ab'.repeat(32)], s: 'cd'.repeat(16) };
 const made = (o) => `#${Buffer.from(JSON.stringify(o)).toString('base64url')}`;
@@ -70,4 +70,18 @@ test('what a computer really says passes', async () => {
   assert.ok(!x.wire.gone && got.length === 201);
   await x.say('c'.repeat(3 * 1024 * 1024));
   assert.ok(x.wire.gone);
+});
+
+test('a Tailscale address is 100.64.0.0 to 100.127.255.255', () => {
+  for (const yes of ['100.64.0.1', '100.96.0.5', '100.127.255.254']) assert.equal(isTailscale(yes), true, yes);
+  for (const no of ['100.63.255.255', '100.128.0.1', '100.0.0.1', '192.168.1.5', '10.0.0.1', 'fd00::1', '', '100.64.0', '100.64.0.1.2', '100.64.0.x']) assert.equal(isTailscale(no), false, no);
+});
+
+test('a computer is only on Tailscale when every address is', () => {
+  assert.equal(tailscaleOnly(['100.96.0.5']), true);
+  assert.equal(tailscaleOnly(['100.96.0.5', '100.100.0.2']), true);
+  assert.equal(tailscaleOnly(['100.96.0.5', '192.168.1.5']), false);
+  assert.equal(tailscaleOnly(['192.168.1.5']), false);
+  assert.equal(tailscaleOnly([]), false);
+  assert.equal(tailscaleOnly(undefined), false);
 });

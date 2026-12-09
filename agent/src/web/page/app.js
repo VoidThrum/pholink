@@ -1,7 +1,7 @@
 // Pairing and sign-in. The device's key is made here and cannot be taken
 // out of this browser (not extractable, kept in IndexedDB).
 import { t, language, speak } from './text.js';
-import { DIRECT, Direct, Served, Unreachable, localNetwork, readLink, readPlace } from './way.js';
+import { DIRECT, Direct, Served, Unreachable, localNetwork, readLink, readPlace, tailscaleOnly } from './way.js';
 import { Viewer, forgetOwed } from './viewer.js';
 import * as passkey from './passkey.js';
 import * as others from './others.js';
@@ -175,6 +175,7 @@ const unreachable = async () => {
   if ((await localNetwork()) === 'denied') return t('Trình duyệt đang chặn trang này truy cập mạng nội bộ. Bấm biểu tượng bên trái địa chỉ trang, bật quyền mạng nội bộ, rồi thử lại.');
   // (It has WebTransport, and refuses these connections.)
   if (/Firefox\//.test(navigator.userAgent)) return NO_LINKS();
+  if (tailscaleOnly(me?.addresses)) return t('Không tìm thấy {0}. Máy đó chỉ có địa chỉ Tailscale. Mở Tailscale trên thiết bị này và trên máy đó, đăng nhập cùng một tài khoản, rồi thử lại.', me.name);
   return t('Không tìm thấy {0}. Kiểm tra máy đó đang bật, PhoLink đang chạy, và hai máy chung mạng Wi-Fi hoặc VPN. Nếu máy đó đã đổi địa chỉ, bấm “Copy link địa chỉ mới” ở đó.', me?.name ?? '');
 };
 
@@ -198,7 +199,9 @@ const reach = async (computer, mine) => {
   const w = new Direct(computer);
   me = computer;
   way = w;
-  busy(t('Đang kết nối tới {0}…', computer.name));
+  busy(tailscaleOnly(computer.addresses)
+    ? t('Đang kết nối tới {0}… Máy đó dùng địa chỉ Tailscale, nên Tailscale phải đang bật trên thiết bị này.', computer.name)
+    : t('Đang kết nối tới {0}…', computer.name));
   if ((await localNetwork()) === 'prompt') $('ask').hidden = false;
   still(mine);
   await w.wire();

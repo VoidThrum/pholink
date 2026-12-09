@@ -159,6 +159,15 @@ export const localNetwork = async () => {
   return null;
 };
 
+/** An IPv4 address of Tailscale: 100.64.0.0 to 100.127.255.255. */
+export const isTailscale = (address) => {
+  const parts = String(address).split('.');
+  return parts.length === 4 && parts.every((p) => /^\d{1,3}$/.test(p)) && Number(parts[0]) === 100 && Number(parts[1]) >= 64 && Number(parts[1]) <= 127;
+};
+
+/** Whether the only way to a computer is Tailscale, which has to be on here too. */
+export const tailscaleOnly = (addresses) => Array.isArray(addresses) && addresses.length > 0 && addresses.every(isTailscale);
+
 export class Direct {
   /** `computer`: {addresses, port, hashes}. */
   constructor(computer) {
