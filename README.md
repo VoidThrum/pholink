@@ -1,5 +1,14 @@
 # PhoLink
 
+<p>
+  <a href="https://github.com/VoidThrum/pholink/releases/latest"><img src="https://img.shields.io/github/v/release/VoidThrum/pholink?label=release" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue" alt="License: GPL-3.0-or-later"></a>
+  <a href="https://github.com/VoidThrum/pholink/releases"><img src="https://img.shields.io/github/downloads/VoidThrum/pholink/total?label=downloads" alt="Downloads"></a>
+  <a href="https://github.com/VoidThrum/pholink/stargazers"><img src="https://img.shields.io/github/stars/VoidThrum/pholink?label=stars" alt="Stars"></a>
+</p>
+
+[Tiếng Việt](README.vi.md) · [GitHub](https://github.com/VoidThrum/pholink) · [Downloads](https://github.com/VoidThrum/pholink/releases) · [Report a bug](https://github.com/VoidThrum/pholink/issues)
+
 PhoLink lets you control a computer from a web browser on the same LAN or VPN. You install it on the computer you want to control. The other device needs only a browser, and there is no server or account to set up.
 
 > PhoLink grows out of [Lunaris](https://github.com/collyn/lunaris) 0.8.10 by Nguyen Tien Huy ([@collyn](https://github.com/collyn)) and would not exist without it. It is an independent fork: the original author neither releases nor maintains it, so report problems with PhoLink here.
